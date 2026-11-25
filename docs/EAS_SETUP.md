@@ -15,11 +15,20 @@
 
 ## Build and submit
 
+**First Android build:** run in your own terminal so EAS can create the Android keystore when prompted:
+
 ```bash
 cd apps/mobile
-pnpm exec eas-cli build --platform android --profile production --non-interactive
-pnpm exec eas-cli submit --platform android --profile production --latest
+pnpm exec eas build --platform android --profile production
 ```
+
+Then:
+
+```bash
+pnpm exec eas submit --platform android --profile production --latest
+```
+
+EAS project: https://expo.dev/accounts/mohamedisaak/projects/pampesa
 
 `eas.json` uses **internal** testing track and **draft** release status for the first upload.
 

@@ -1,4 +1,5 @@
 {
-  "installCommand": "cd ../.. && corepack enable && pnpm install",
-  "buildCommand": "cd ../.. && pnpm --filter @pampesa/station-web build"
+  "installCommand": "corepack enable && pnpm install",
+  "buildCommand": "pnpm --filter @pampesa/station-web build",
+  "framework": "nextjs"
 }

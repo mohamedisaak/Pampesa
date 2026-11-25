@@ -27,6 +27,12 @@ pnpm dev
 
 Copy `.env.example` files into each app (see `supabase/LINKING.md`).
 
+## Deployment
+
+- [DEPLOYMENT.md](./DEPLOYMENT.md) — Supabase, Vercel, EAS / Play Store
+- [docs/GITHUB_SETUP.md](./docs/GITHUB_SETUP.md) — GitHub remote
+- [docs/PRODUCTION_SMOKE.md](./docs/PRODUCTION_SMOKE.md) — post-deploy checklist
+
 ## Documentation
 
 - [PROJECT_IMPLEMENTATION_PLAN.md](./PROJECT_IMPLEMENTATION_PLAN.md)

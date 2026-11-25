@@ -12,7 +12,6 @@
     },
     "android": {
       "package": "co.ke.pampesa.app",
-      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -41,6 +40,17 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "e68e52c2-b64e-49ed-a8d1-4f101347d74d"
+      }
+    },
+    "owner": "mohamedisaak"
   }
 }

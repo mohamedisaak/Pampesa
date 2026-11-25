@@ -25,4 +25,11 @@ cd apps/platform-admin && vercel --prod
 
 Link each directory to its own Vercel project when prompted.
 
+Production URLs (current):
+
+- Station web: https://station-web-three.vercel.app
+- Platform admin: https://platform-admin-six-zeta.vercel.app
+
+Both projects connect to GitHub `mohamedisaak/Pampesa` with root directories `apps/station-web` and `apps/platform-admin`.
+
 After deploy, set Supabase Auth redirect URLs and mobile `EXPO_PUBLIC_STATION_WEB_URL` to the **station-web** HTTPS URL.

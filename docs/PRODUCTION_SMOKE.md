@@ -2,6 +2,13 @@
 
 Run after Supabase wipe, Vercel deploy, and Play internal build.
 
+## Production URLs
+
+- Station web: https://station-web-three.vercel.app
+- Platform admin: https://platform-admin-six-zeta.vercel.app
+
+Configure Supabase Auth redirect URLs per [SUPABASE_AUTH_URLS.md](./SUPABASE_AUTH_URLS.md).
+
 ## 1. Station web
 
 1. Open production station-web URL.
