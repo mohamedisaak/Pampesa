@@ -1,0 +1,260 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { getSchemaMigrationError } from "@/components/station/migration-required-notice";
+
+export type StationShiftBundle = {
+  station: { id: string; name: string; station_code: string };
+  stationEmployees: Array<{ id: string; full_name: string; employee_number: string }>;
+  machines: Array<{ id: string; name: string; machine_number: string }>;
+  nozzles: Array<{
+    id: string;
+    machine_id: string;
+    nozzle_number: number;
+    fuel_product_id: string | null;
+  }>;
+  shifts: Array<{
+    id: string;
+    shift_number: string;
+    employee_id: string;
+    status: string;
+    opening_m_pesa_balance: string;
+    opening_cash_balance: string | null;
+    start_time: string;
+  }>;
+  machineAssignments: Array<{ id: string; shift_id: string; machine_id: string }>;
+  nozzleAssignments: Array<{
+    id: string;
+    shift_id: string;
+    nozzle_id: string;
+    opening_reading: string;
+    closing_reading: string | null;
+    status: string;
+  }>;
+  tillMovements: Array<{ id: string; shift_id: string; kind: string; amount: string; note: string | null }>;
+  creditSales: Array<{
+    id: string;
+    shift_id: string;
+    amount: string;
+    litres: string;
+    customer_label: string | null;
+  }>;
+  reconciliations: Array<Record<string, unknown> & { shift_id: string }>;
+  migrationError: ReturnType<typeof getSchemaMigrationError>;
+  creditCustomers: Array<{ id: string; name: string; customer_number: string }>;
+  creditMigrationError: ReturnType<typeof getSchemaMigrationError>;
+  fuelProducts: Array<{ id: string; label: string }>;
+  stationTanks: Array<{
+    id: string;
+    tank_number: string;
+    fuel_label: string;
+    current_stock_litres: string;
+  }>;
+  shiftTankDips: Array<{
+    shift_id: string;
+    tank_id: string;
+    opening_dip: string;
+    closing_dip: string | null;
+  }>;
+  inventoryMigrationError: ReturnType<typeof getSchemaMigrationError>;
+};
+
+type LoadOptions = {
+  shiftStatuses: string[];
+};
+
+export async function loadStationShiftBundle(
+  supabase: SupabaseClient,
+  orgId: string,
+  stationId: string,
+  { shiftStatuses }: LoadOptions
+): Promise<StationShiftBundle | null> {
+  const { data: station, error } = await supabase
+    .from("stations")
+    .select("id, name, station_code")
+    .eq("id", stationId)
+    .eq("organisation_id", orgId)
+    .maybeSingle();
+
+  if (error || !station) return null;
+
+  const [
+    { data: employees },
+    { data: machines },
+    { data: nozzles },
+    { data: shifts },
+    { data: machineAssignments },
+    { data: nozzleAssignments },
+  ] = await Promise.all([
+    supabase
+      .from("employee_station_assignments")
+      .select("employee_id, employees (id, full_name, employee_number)")
+      .eq("station_id", stationId),
+    supabase
+      .from("machines")
+      .select("id, name, machine_number")
+      .eq("station_id", stationId)
+      .order("machine_number"),
+    supabase
+      .from("nozzles")
+      .select("id, machine_id, nozzle_number, fuel_product_id")
+      .eq("station_id", stationId),
+    supabase
+      .from("shifts")
+      .select(
+        "id, shift_number, employee_id, status, opening_m_pesa_balance, opening_cash_balance, start_time"
+      )
+      .eq("station_id", stationId)
+      .in("status", shiftStatuses)
+      .order("start_time", { ascending: false }),
+    supabase.from("shift_machine_assignments").select("id, shift_id, machine_id").eq("station_id", stationId),
+    supabase
+      .from("shift_nozzle_assignments")
+      .select("id, shift_id, nozzle_id, opening_reading, closing_reading, status")
+      .eq("station_id", stationId),
+  ]);
+
+  const shiftIds = new Set((shifts ?? []).map((s) => s.id));
+
+  const inventoryQueries = await Promise.all([
+    supabase
+      .from("tanks")
+      .select("id, tank_number, fuel_product_id, current_stock_litres")
+      .eq("station_id", stationId)
+      .order("tank_number"),
+    supabase.from("fuel_products").select("id, name, product_code").eq("active", true),
+    supabase
+      .from("shift_tank_dips")
+      .select("shift_id, tank_id, opening_dip, closing_dip")
+      .eq("station_id", stationId),
+  ]);
+  const inventoryMigrationError = getSchemaMigrationError(inventoryQueries);
+  const [{ data: stationTanks }, { data: fuelCatalog }, { data: tankDips }] = inventoryQueries;
+  const fuelLabel = new Map(
+    (fuelCatalog ?? []).map((p) => [p.id, `${p.name} (${p.product_code})`])
+  );
+
+  const creditQueries = await Promise.all([
+    supabase
+      .from("customers")
+      .select("id, name, customer_number")
+      .eq("organisation_id", orgId)
+      .eq("credit_status", "approved")
+      .order("name"),
+    supabase
+      .from("station_fuel_products")
+      .select("fuel_product_id, current_selling_price, fuel_products (product_code, name)")
+      .eq("station_id", stationId)
+      .eq("active", true),
+  ]);
+  const creditMigrationError = getSchemaMigrationError(creditQueries);
+  const [{ data: approvedCustomers }, { data: stationFuelProducts }] = creditQueries;
+
+  type FuelCatalogRow = { product_code: string; name: string };
+  const fuelProducts = (stationFuelProducts ?? [])
+    .map((row) => {
+      const raw = row.fuel_products;
+      const product = (Array.isArray(raw) ? raw[0] : raw) as FuelCatalogRow | null;
+      if (!product) return null;
+      return {
+        id: row.fuel_product_id as string,
+        label: `${product.name} (${product.product_code}) @ ${row.current_selling_price} KES/L`,
+      };
+    })
+    .filter((p): p is { id: string; label: string } => p !== null);
+
+  const reconciliationQueries = await Promise.all([
+    supabase
+      .from("shift_reconciliations")
+      .select(
+        "shift_id, outcome, total_litres, total_fuel_sales, mpesa_fuel_collections, withdrawals_total, fees_total, debt_payments_total, credit_sales, other_non_cash, expected_cash, actual_cash_count, cash_variance, flags"
+      )
+      .eq("station_id", stationId),
+    supabase
+      .from("shift_till_movements")
+      .select("id, shift_id, kind, amount, note")
+      .eq("station_id", stationId),
+    supabase
+      .from("shift_credit_sales")
+      .select("id, shift_id, amount, litres, customer_label")
+      .eq("station_id", stationId),
+  ]);
+  const migrationError = getSchemaMigrationError(reconciliationQueries);
+  const [{ data: reconciliations }, { data: tillMovements }, { data: creditSales }] =
+    reconciliationQueries;
+
+  type StationEmployee = { id: string; full_name: string; employee_number: string };
+  const stationEmployees: StationEmployee[] =
+    employees
+      ?.map((row): StationEmployee | null => {
+        const raw = row.employees;
+        const emp = Array.isArray(raw) ? raw[0] : raw;
+        if (!emp || typeof emp !== "object") return null;
+        return emp as StationEmployee;
+      })
+      .filter((e): e is StationEmployee => e !== null) ?? [];
+
+  const filterByShift = <T extends { shift_id: string }>(rows: T[] | null) =>
+    (rows ?? []).filter((row) => shiftIds.has(row.shift_id));
+
+  return {
+    station,
+    stationEmployees,
+    machines: machines ?? [],
+    nozzles: nozzles ?? [],
+    shifts: (shifts ?? []).map((s) => ({
+      ...s,
+      opening_m_pesa_balance: String(s.opening_m_pesa_balance),
+      opening_cash_balance: s.opening_cash_balance != null ? String(s.opening_cash_balance) : null,
+    })),
+    machineAssignments: filterByShift(machineAssignments),
+    nozzleAssignments: filterByShift(nozzleAssignments ?? []).map((n) => ({
+      ...n,
+      opening_reading: String(n.opening_reading),
+      closing_reading: n.closing_reading != null ? String(n.closing_reading) : null,
+    })),
+    tillMovements: filterByShift(tillMovements).map((row) => ({
+      ...row,
+      amount: String(row.amount),
+    })),
+    creditSales: filterByShift(creditSales).map((row) => ({
+      ...row,
+      amount: String(row.amount),
+      litres: String(row.litres),
+    })),
+    reconciliations: filterByShift(reconciliations ?? []).map((row) => ({
+      ...row,
+      shift_id: row.shift_id as string,
+      total_litres: row.total_litres != null ? String(row.total_litres) : null,
+      total_fuel_sales: row.total_fuel_sales != null ? String(row.total_fuel_sales) : null,
+      mpesa_fuel_collections:
+        row.mpesa_fuel_collections != null ? String(row.mpesa_fuel_collections) : null,
+      withdrawals_total: row.withdrawals_total != null ? String(row.withdrawals_total) : null,
+      fees_total: row.fees_total != null ? String(row.fees_total) : null,
+      debt_payments_total:
+        row.debt_payments_total != null ? String(row.debt_payments_total) : null,
+      credit_sales: row.credit_sales != null ? String(row.credit_sales) : null,
+      other_non_cash: row.other_non_cash != null ? String(row.other_non_cash) : null,
+      expected_cash: row.expected_cash != null ? String(row.expected_cash) : null,
+      actual_cash_count: row.actual_cash_count != null ? String(row.actual_cash_count) : null,
+      cash_variance: row.cash_variance != null ? String(row.cash_variance) : null,
+      flags: Array.isArray(row.flags) ? row.flags.map(String) : [],
+    })),
+    migrationError,
+    creditCustomers: approvedCustomers ?? [],
+    creditMigrationError,
+    fuelProducts,
+    stationTanks:
+      stationTanks?.map((t) => ({
+        id: t.id,
+        tank_number: t.tank_number,
+        fuel_label: fuelLabel.get(t.fuel_product_id) ?? "Fuel",
+        current_stock_litres: String(t.current_stock_litres ?? "0"),
+      })) ?? [],
+    shiftTankDips: filterByShift(tankDips).map((d) => ({
+      shift_id: d.shift_id,
+      tank_id: d.tank_id,
+      opening_dip: String(d.opening_dip),
+      closing_dip: d.closing_dip != null ? String(d.closing_dip) : null,
+    })),
+    inventoryMigrationError,
+  };
+}

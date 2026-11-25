@@ -1,0 +1,201 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 216 33% 97%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --muted: 214 32% 96%;
+  --muted-foreground: 215 16% 47%;
+  --border: 214 24% 90%;
+  --input: 214 24% 90%;
+  --ring: 221 83% 53%;
+  --brand: 24 95% 53%;
+  --brand-foreground: 0 0% 100%;
+  --accent-surface: 0 0% 100%;
+}
+
+@layer base {
+  * {
+    border-color: hsl(var(--border));
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: hsl(var(--background));
+    color: hsl(var(--foreground));
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+/* Public marketing & auth — same tokens as the station workspace. */
+.marketing-app {
+  background: #f4f6fb;
+  color: #0f172a;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+/* Landing — Cobalt #0D34D7, Studio White #F2F2EE, Sun Orange #FF8A1E */
+.marketing-landing {
+  --cobalt: #0d34d7;
+  --studio-white: #f2f2ee;
+  --sun-orange: #ff8a1e;
+  --background: 225 89% 44%;
+  --foreground: 60 9% 94%;
+  --card: 60 9% 94%;
+  --card-foreground: 225 55% 18%;
+  --muted: 225 55% 28%;
+  --muted-foreground: 60 8% 88%;
+  --border: 225 45% 62%;
+  --input: 225 50% 35%;
+  --ring: 225 89% 44%;
+  --brand: 31 100% 55%;
+  --brand-foreground: 0 0% 100%;
+  --accent-surface: 60 9% 94%;
+  background-color: var(--cobalt);
+  color: var(--studio-white);
+  min-height: 100vh;
+}
+
+.marketing-landing .glow-brand {
+  box-shadow: 0 0 80px -20px rgb(255 138 30 / 0.55);
+}
+
+.marketing-landing .auth-form-card {
+  --foreground: 225 55% 18%;
+  --card-foreground: 225 55% 18%;
+  --muted: 60 9% 98%;
+  --muted-foreground: 225 25% 42%;
+  --border: 225 35% 75%;
+  --input: 225 40% 82%;
+  color: var(--cobalt);
+  background-color: var(--studio-white);
+}
+
+/* Station workspace — light shell matching the pump dashboard. */
+.pump-sidebar-nav {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+}
+
+.pump-sidebar-nav::-webkit-scrollbar {
+  width: 5px;
+}
+
+.pump-sidebar-nav::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 16mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .no-print,
+  .pump-app > aside,
+  .pump-app > div > header,
+  .pump-app .border-b.bg-\[\#2f6fed\] {
+    display: none !important;
+  }
+
+  .pump-app {
+    background: #fff !important;
+  }
+
+  .pump-app > div {
+    display: block !important;
+  }
+
+  .pump-app main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  /* Print only the statement sheet — hide app chrome entirely */
+  body * {
+    visibility: hidden;
+  }
+
+  .statement-print-root,
+  .statement-print-root * {
+    visibility: visible;
+  }
+
+  .statement-print-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+
+  .customer-statement {
+    max-width: none !important;
+    margin: 0 !important;
+  }
+
+  .statement-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    min-height: auto !important;
+    padding: 0 !important;
+  }
+
+  .statement-watermark span {
+    color: rgba(148, 163, 184, 0.22) !important;
+  }
+
+  .statement-table thead {
+    display: table-header-group;
+  }
+
+  .statement-table tr {
+    break-inside: avoid;
+  }
+}
+
+.pump-app {
+  --background: 216 33% 97%;
+  --foreground: 222 47% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --muted: 214 32% 96%;
+  --muted-foreground: 215 16% 47%;
+  --border: 214 24% 90%;
+  --input: 214 24% 90%;
+  --ring: 221 83% 53%;
+  --brand: 24 95% 53%;
+  --brand-foreground: 0 0% 100%;
+  --accent-surface: 0 0% 100%;
+  background: #f4f6fb;
+  color: #0f172a;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .glow-brand {
+    box-shadow: 0 0 80px -20px hsl(var(--brand) / 0.45);
+  }
+}
