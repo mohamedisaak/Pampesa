@@ -19,6 +19,7 @@
     },
     "production": {
       "autoIncrement": true,
+      "node": "22.11.0",
       "android": {
         "buildType": "app-bundle"
       }

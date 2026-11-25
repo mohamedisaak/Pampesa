@@ -32,4 +32,6 @@ EAS project: https://expo.dev/accounts/mohamedisaak/projects/pampesa
 
 `eas.json` uses **internal** testing track and **draft** release status for the first upload.
 
+**Long wait then quick failure?** EAS queue time can be 30–40 minutes on free tier; the actual build may only take ~1 minute. If the log says **Bundle JavaScript** failed with `Unable to resolve @pampesa/validation`, workspace packages must expose Metro-friendly `src` entry points (see `packages/validation/package.json`) or run `eas-build-post-install` in `apps/mobile/package.json`.
+
 Configure a Google Play service account JSON in EAS for automated submit, or upload the AAB manually from the build artifact page.

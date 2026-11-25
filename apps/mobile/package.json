@@ -37,6 +37,7 @@
     "tailwindcss": "^3.4.16"
   },
   "scripts": {
+    "eas-build-post-install": "cd ../.. && pnpm exec turbo build --filter=@pampesa/validation",
     "dev": "expo start",
     "start": "expo start",
     "android": "expo start --android",
