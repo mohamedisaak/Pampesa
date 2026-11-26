@@ -32,6 +32,9 @@ EAS project: https://expo.dev/accounts/mohamedisaak/projects/pampesa
 
 `eas.json` uses **internal** testing track and **draft** release status for the first upload.
 
-**Long wait then quick failure?** EAS queue time can be 30–40 minutes on free tier; the actual build may only take ~1 minute. If the log says **Bundle JavaScript** failed with `Unable to resolve @pampesa/validation`, workspace packages must expose Metro-friendly `src` entry points (see `packages/validation/package.json`) or run `eas-build-post-install` in `apps/mobile/package.json`.
+**Long wait then quick failure?** EAS queue time can be 30–40 minutes on free tier; the actual build may only take ~1 minute.
+
+- **`Unable to resolve @pampesa/validation`:** workspace packages must expose Metro-friendly `src` entry points (see `packages/validation/package.json`); `eas-build-post-install` builds upstream packages on the builder.
+- **`createBundleReleaseJsAndAssets` / `node` exit 7:** Gradle invokes `node …/ @expo/cli export:embed` (not `pnpm expo`), so Babel must resolve from `apps/mobile/package.json`. Declare **`babel-preset-expo`**, **`@babel/core`**, and **`@babel/plugin-transform-react-jsx`** (needed for NativeWind’s `jsxImportSource`). Also avoid `expo.web.output: "server"` unless you need server routes on web; use `static` for store builds. Keep `node` ≥ `22.13.0` and `pnpm` pinned in `eas.json`.
 
 Configure a Google Play service account JSON in EAS for automated submit, or upload the AAB manually from the build artifact page.

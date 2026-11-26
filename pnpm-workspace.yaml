@@ -1,3 +1,6 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Hoisted installs play nicer with React Native native modules on EAS (pnpm isolated linker).
+nodeLinker: hoisted
