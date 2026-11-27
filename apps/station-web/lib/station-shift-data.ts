@@ -36,10 +36,23 @@ export type StationShiftBundle = {
     amount: string;
     litres: string;
     customer_label: string | null;
+    customer_id: string | null;
+    credit_sale_id: string | null;
+    fuel_product_id: string | null;
+    vehicle_registration: string | null;
+  }>;
+  customerPayments: Array<{
+    id: string;
+    shift_id: string;
+    amount: string;
+    customer_id: string | null;
+    customer_label: string | null;
+    payment_method: string;
+    note: string | null;
   }>;
   reconciliations: Array<Record<string, unknown> & { shift_id: string }>;
   migrationError: ReturnType<typeof getSchemaMigrationError>;
-  creditCustomers: Array<{ id: string; name: string; customer_number: string }>;
+  creditCustomers: Array<{ id: string; name: string; customer_number: string; vehicles: string[] }>;
   creditMigrationError: ReturnType<typeof getSchemaMigrationError>;
   fuelProducts: Array<{ id: string; label: string }>;
   stationTanks: Array<{
@@ -144,9 +157,20 @@ export async function loadStationShiftBundle(
       .select("fuel_product_id, current_selling_price, fuel_products (product_code, name)")
       .eq("station_id", stationId)
       .eq("active", true),
+    supabase
+      .from("customer_vehicles")
+      .select("customer_id, registration")
+      .eq("organisation_id", orgId)
+      .order("registration"),
   ]);
   const creditMigrationError = getSchemaMigrationError(creditQueries);
-  const [{ data: approvedCustomers }, { data: stationFuelProducts }] = creditQueries;
+  const [{ data: approvedCustomers }, { data: stationFuelProducts }, { data: customerVehicles }] = creditQueries;
+  const vehiclesByCustomer = new Map<string, string[]>();
+  for (const row of customerVehicles ?? []) {
+    const list = vehiclesByCustomer.get(row.customer_id) ?? [];
+    list.push(row.registration);
+    vehiclesByCustomer.set(row.customer_id, list);
+  }
 
   type FuelCatalogRow = { product_code: string; name: string };
   const fuelProducts = (stationFuelProducts ?? [])
@@ -174,11 +198,21 @@ export async function loadStationShiftBundle(
       .eq("station_id", stationId),
     supabase
       .from("shift_credit_sales")
-      .select("id, shift_id, amount, litres, customer_label")
+      .select(
+        "id, shift_id, amount, litres, customer_label, customer_id, credit_sale_id, credit_sales ( fuel_product_id, vehicle_registration )"
+      )
       .eq("station_id", stationId),
+    supabase
+      .from("customer_ledger_entries")
+      .select(
+        "shift_id, amount, customer_id, customer_payment_id, customers ( name, customer_number ), customer_payments ( id, payment_method, note )"
+      )
+      .eq("organisation_id", orgId)
+      .eq("entry_type", "payment")
+      .not("shift_id", "is", null),
   ]);
   const migrationError = getSchemaMigrationError(reconciliationQueries);
-  const [{ data: reconciliations }, { data: tillMovements }, { data: creditSales }] =
+  const [{ data: reconciliations }, { data: tillMovements }, { data: creditSales }, { data: paymentLedger }] =
     reconciliationQueries;
 
   type StationEmployee = { id: string; full_name: string; employee_number: string };
@@ -215,11 +249,51 @@ export async function loadStationShiftBundle(
       ...row,
       amount: String(row.amount),
     })),
-    creditSales: filterByShift(creditSales).map((row) => ({
-      ...row,
-      amount: String(row.amount),
-      litres: String(row.litres),
-    })),
+    creditSales: filterByShift(creditSales).map((row) => {
+      const rawSale = row.credit_sales;
+      const sale = Array.isArray(rawSale) ? rawSale[0] : rawSale;
+      const saleRecord =
+        sale && typeof sale === "object"
+          ? (sale as { fuel_product_id?: string; vehicle_registration?: string | null })
+          : null;
+      return {
+        id: row.id as string,
+        shift_id: row.shift_id as string,
+        amount: String(row.amount),
+        litres: String(row.litres),
+        customer_label: (row.customer_label as string | null) ?? null,
+        customer_id: (row.customer_id as string | null) ?? null,
+        credit_sale_id: (row.credit_sale_id as string | null) ?? null,
+        fuel_product_id: saleRecord?.fuel_product_id ?? null,
+        vehicle_registration: saleRecord?.vehicle_registration ?? null,
+      };
+    }),
+    customerPayments: filterByShift(paymentLedger ?? []).flatMap((row) => {
+      const rawPay = row.customer_payments;
+      const pay = Array.isArray(rawPay) ? rawPay[0] : rawPay;
+      const payRecord =
+        pay && typeof pay === "object"
+          ? (pay as { id?: string; payment_method?: string; note?: string | null })
+          : null;
+      const paymentId = (payRecord?.id as string | undefined) ?? (row.customer_payment_id as string | null);
+      if (!paymentId || !row.shift_id) return [];
+      const rawCust = row.customers;
+      const cust = Array.isArray(rawCust) ? rawCust[0] : rawCust;
+      const custRecord =
+        cust && typeof cust === "object" ? (cust as { name?: string; customer_number?: string }) : null;
+      const label = custRecord?.name ?? null;
+      return [
+        {
+          id: paymentId,
+          shift_id: row.shift_id as string,
+          amount: String(row.amount),
+          customer_id: (row.customer_id as string | null) ?? null,
+          customer_label: label,
+          payment_method: payRecord?.payment_method ?? "cash",
+          note: payRecord?.note ?? null,
+        },
+      ];
+    }),
     reconciliations: filterByShift(reconciliations ?? []).map((row) => ({
       ...row,
       shift_id: row.shift_id as string,
@@ -239,7 +313,13 @@ export async function loadStationShiftBundle(
       flags: Array.isArray(row.flags) ? row.flags.map(String) : [],
     })),
     migrationError,
-    creditCustomers: approvedCustomers ?? [],
+    creditCustomers:
+      approvedCustomers?.map((c) => ({
+        id: c.id,
+        name: c.name,
+        customer_number: c.customer_number,
+        vehicles: vehiclesByCustomer.get(c.id) ?? [],
+      })) ?? [],
     creditMigrationError,
     fuelProducts,
     stationTanks:

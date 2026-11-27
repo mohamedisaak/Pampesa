@@ -11,9 +11,10 @@ Credit is a **payment type** for fuel already dispensed on the nozzle. It is **n
 ### On a shift
 
 1. On the **mobile app**, credit sale → pick **customer**, then **number plate** (required when plates are on file), fuel, and litres or amount.
-2. On the web, close and reconcile → **Credit given** → pick an **approved** customer, fuel product, and litres.
-3. Amount uses the station selling price. The sale is linked to the **attendant’s shift**.
-4. **Calculate shift** — credit counts in fuel sales and expected cash like before.
+2. On the web, **Reconciliation** lists each shift&apos;s credit sales and **customer payments** while the shift is still **open**. Managers use **Edit** or **Delete** to fix attendant mistakes before submit/close.
+3. During close, **Credit given** can also record credit against an approved customer.
+4. Amount uses the station selling price. The sale is linked to the **attendant’s shift**.
+5. **Calculate shift** — credit counts in fuel sales and expected cash like before.
 
 ### Old debt
 

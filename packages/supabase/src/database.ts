@@ -385,6 +385,26 @@ export type Database = {
         };
         Returns: string;
       };
+      update_customer_credit_sale: {
+        Args: {
+          p_organisation_id: string;
+          p_shift_credit_sale_id: string;
+          p_customer_id: string;
+          p_fuel_product_id: string;
+          p_litres?: number | null;
+          p_unit_price?: number | null;
+          p_sale_amount?: number | null;
+          p_vehicle_registration?: string | null;
+        };
+        Returns: string;
+      };
+      delete_customer_credit_sale: {
+        Args: {
+          p_organisation_id: string;
+          p_shift_credit_sale_id: string;
+        };
+        Returns: void;
+      };
       record_customer_payment: {
         Args: {
           p_organisation_id: string;
@@ -392,8 +412,26 @@ export type Database = {
           p_amount: number;
           p_payment_method?: string;
           p_note?: string | null;
+          p_shift_id?: string | null;
         };
         Returns: string;
+      };
+      update_customer_payment: {
+        Args: {
+          p_organisation_id: string;
+          p_customer_payment_id: string;
+          p_amount: number;
+          p_payment_method: string;
+          p_note?: string | null;
+        };
+        Returns: string;
+      };
+      delete_customer_payment: {
+        Args: {
+          p_organisation_id: string;
+          p_customer_payment_id: string;
+        };
+        Returns: void;
       };
       record_fuel_delivery: {
         Args: {

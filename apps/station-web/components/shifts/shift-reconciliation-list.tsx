@@ -8,6 +8,7 @@ import {
   ShiftReconciliationPanel,
   type CreditCustomerOption,
   type CreditSaleRow,
+  type CustomerPaymentRow,
   type FuelProductOption,
   type ReconciliationSnapshot,
   type ShiftTankDipRow,
@@ -50,6 +51,7 @@ type Props = {
   nozzles: Nozzle[];
   tillMovements: TillMovementRow[];
   creditSales: CreditSaleRow[];
+  customerPayments: CustomerPaymentRow[];
   reconciliations: Array<ReconciliationSnapshot & { shift_id: string }>;
   reconciliationReady: boolean;
   creditCustomers: CreditCustomerOption[];
@@ -71,6 +73,7 @@ export function ShiftReconciliationList({
   nozzles,
   tillMovements,
   creditSales,
+  customerPayments,
   reconciliations,
   reconciliationReady,
   creditCustomers,
@@ -148,6 +151,7 @@ export function ShiftReconciliationList({
                 })}
               movements={tillMovements.filter((m) => m.shift_id === shift.id)}
               credits={creditSales.filter((c) => c.shift_id === shift.id)}
+              customerPayments={customerPayments.filter((p) => p.shift_id === shift.id)}
               creditCustomers={creditCustomers}
               fuelProducts={fuelProducts}
               creditCustomersReady={creditCustomersReady}

@@ -1,5 +1,6 @@
 import { Alert, Pressable, Text, View } from "react-native";
-import { useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import { litresSchema, moneySchema } from "@pampesa/validation";
 import { useAttendant } from "@/context/attendant-context";
 import { SearchablePicker, type PickerOption } from "@/components/searchable-picker";
@@ -34,9 +35,15 @@ function fuelPriceFor(fuels: NonNullable<AttendantWorkspace["fuel_products"]>, f
 }
 
 export default function CreditScreen() {
-  const { orgId, shift, busy, error, run, workspace } = useAttendant();
+  const { orgId, shift, busy, error, run, workspace, refresh } = useAttendant();
   const customers = workspace?.credit_customers ?? [];
   const fuels = workspace?.fuel_products ?? [];
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh])
+  );
 
   const customerOptions: PickerOption[] = useMemo(
     () =>
@@ -271,7 +278,11 @@ export default function CreditScreen() {
       <Card>
         <SectionTitle title="Credit sale" subtitle="Approved customers only — fuel dispensed on credit this shift." />
         {customers.length === 0 ? (
-          <Text className="text-sm text-slate-500">No approved credit customers for this station.</Text>
+          <Text className="text-sm text-slate-500">
+            No approved credit customers for this station. New customers must be{" "}
+            <Text className="font-semibold">approved</Text> on station-web (Credit customers → Approve) before they
+            appear here. This list refreshes when you open the Credit tab.
+          </Text>
         ) : (
           <>
             <SearchablePicker
@@ -482,9 +493,11 @@ export default function CreditScreen() {
                 p_customer_id: paymentCustomerId,
                 p_amount: Number(amount.data),
                 p_payment_method: paymentMethod,
+                p_shift_id: shift?.id ?? undefined,
               });
               if (rpcError) throw new Error(rpcError.message);
               setPaymentAmount("");
+              await refresh();
               Alert.alert("Recorded", "Customer balance updated.");
             })
           }

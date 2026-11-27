@@ -71,6 +71,7 @@ export default async function StationReconciliationPage({ params }: Props) {
             nozzles={bundle.nozzles.map((n) => ({ id: n.id, nozzle_number: n.nozzle_number }))}
             tillMovements={bundle.tillMovements}
             creditSales={bundle.creditSales}
+            customerPayments={bundle.customerPayments}
             reconciliations={
               bundle.reconciliations as Array<ReconciliationSnapshot & { shift_id: string }>
             }

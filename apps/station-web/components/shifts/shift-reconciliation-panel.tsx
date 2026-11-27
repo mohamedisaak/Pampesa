@@ -63,12 +63,33 @@ export type CreditSaleRow = {
   amount: string;
   litres: string;
   customer_label: string | null;
+  customer_id: string | null;
+  credit_sale_id: string | null;
+  fuel_product_id: string | null;
+  vehicle_registration: string | null;
+};
+
+export type CustomerPaymentRow = {
+  id: string;
+  shift_id: string;
+  amount: string;
+  customer_id: string | null;
+  customer_label: string | null;
+  payment_method: string;
+  note: string | null;
+};
+
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cash: "Cash",
+  m_pesa: "M-Pesa",
+  other: "Other",
 };
 
 export type CreditCustomerOption = {
   id: string;
   name: string;
   customer_number: string;
+  vehicles: string[];
 };
 
 export type FuelProductOption = {
@@ -205,6 +226,7 @@ export function ShiftReconciliationPanel({
   assignments,
   movements,
   credits,
+  customerPayments,
   creditCustomers,
   fuelProducts,
   creditCustomersReady,
@@ -223,6 +245,7 @@ export function ShiftReconciliationPanel({
   assignments: Assignment[];
   movements: TillMovementRow[];
   credits: CreditSaleRow[];
+  customerPayments: CustomerPaymentRow[];
   creditCustomers: CreditCustomerOption[];
   fuelProducts: FuelProductOption[];
   creditCustomersReady: boolean;
@@ -247,7 +270,12 @@ export function ShiftReconciliationPanel({
   const [movementAmount, setMovementAmount] = useState("");
   const [creditLitres, setCreditLitres] = useState("");
   const [creditCustomerId, setCreditCustomerId] = useState(creditCustomers[0]?.id ?? "");
+  const [creditVehicleReg, setCreditVehicleReg] = useState("");
   const [creditFuelProductId, setCreditFuelProductId] = useState(fuelProducts[0]?.id ?? "");
+  const [editingCreditId, setEditingCreditId] = useState<string | null>(null);
+  const [confirmingDeleteCreditId, setConfirmingDeleteCreditId] = useState<string | null>(null);
+  const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
+  const [confirmingDeletePaymentId, setConfirmingDeletePaymentId] = useState<string | null>(null);
   const [otherAmount, setOtherAmount] = useState("");
   const [otherMethod, setOtherMethod] = useState("");
 
@@ -262,7 +290,10 @@ export function ShiftReconciliationPanel({
     }
   }
 
-  const editable = allowShiftEntry && (status === "open" || status === "reopened");
+  const shiftOpen = status === "open" || status === "reopened";
+  const editable = allowShiftEntry && shiftOpen;
+  const canCorrectCredit = shiftOpen && (allowShiftEntry || allowShiftReview);
+  const selectedCreditCustomer = creditCustomers.find((c) => c.id === creditCustomerId);
   const outcome = result?.outcome;
   const varianceLabel =
     outcome === "shortage" ? "Shortage" : outcome === "surplus" ? "Surplus" : outcome === "balanced" ? "Shift balanced" : "Not ready";
@@ -433,7 +464,10 @@ export function ShiftReconciliationPanel({
             <select
               className={selectClassName}
               value={creditCustomerId}
-              onChange={(e) => setCreditCustomerId(e.target.value)}
+              onChange={(e) => {
+                setCreditCustomerId(e.target.value);
+                setCreditVehicleReg("");
+              }}
             >
               {creditCustomers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -441,6 +475,20 @@ export function ShiftReconciliationPanel({
                 </option>
               ))}
             </select>
+            {selectedCreditCustomer && selectedCreditCustomer.vehicles.length > 0 ? (
+              <select
+                className={cn(selectClassName, "sm:col-span-2")}
+                value={creditVehicleReg}
+                onChange={(e) => setCreditVehicleReg(e.target.value)}
+              >
+                <option value="">Select number plate</option>
+                {selectedCreditCustomer.vehicles.map((plate) => (
+                  <option key={plate} value={plate}>
+                    {plate}
+                  </option>
+                ))}
+              </select>
+            ) : null}
             <select
               className={selectClassName}
               value={creditFuelProductId}
@@ -465,12 +513,18 @@ export function ShiftReconciliationPanel({
                     return;
                   }
                   const supabase = createClient();
+                  const plates = selectedCreditCustomer?.vehicles ?? [];
+                  if (plates.length > 0 && !creditVehicleReg) {
+                    onError("Select the customer number plate.");
+                    return;
+                  }
                   const { error } = await supabase.rpc("record_customer_credit_sale", {
                     p_organisation_id: orgId,
                     p_shift_id: shiftId,
                     p_customer_id: creditCustomerId,
                     p_fuel_product_id: creditFuelProductId,
                     p_litres: Number(litres.data),
+                    p_vehicle_registration: creditVehicleReg || undefined,
                   });
                   if (error) onError(error.message);
                   else setCreditLitres("");
@@ -482,16 +536,6 @@ export function ShiftReconciliationPanel({
           </div>
         )}
       </div>
-      {credits.length > 0 && (
-        <ul className="text-sm text-foreground">
-          {credits.map((credit) => (
-            <li key={credit.id}>
-              Credit {credit.customer_label ? `${credit.customer_label}: ` : ""}
-              {credit.amount} KES ({credit.litres} L)
-            </li>
-          ))}
-        </ul>
-      )}
 
       <div className="grid gap-2 sm:grid-cols-[1fr_8rem_auto]">
         <Input placeholder="Other payment name" value={otherMethod} onChange={(e) => setOtherMethod(e.target.value)} />
@@ -550,6 +594,227 @@ export function ShiftReconciliationPanel({
         </div>
       )}
       </>
+      )}
+
+      {(canCorrectCredit || credits.length > 0) && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-foreground">Credit sales this shift</p>
+          {canCorrectCredit ? (
+            <p className="text-xs text-muted-foreground">
+              Correct attendant mistakes here before the shift is submitted and closed.
+            </p>
+          ) : null}
+          {credits.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No credit sales recorded.</p>
+          ) : (
+            <ul className="space-y-2 text-sm text-foreground">
+              {credits.map((credit) =>
+                editingCreditId === credit.id ? (
+                  <CreditSaleEditForm
+                    key={credit.id}
+                    orgId={orgId}
+                    credit={credit}
+                    creditCustomers={creditCustomers}
+                    fuelProducts={fuelProducts}
+                    disabled={busy}
+                    onCancel={() => setEditingCreditId(null)}
+                    onError={onError}
+                    onSaved={async () => {
+                      setEditingCreditId(null);
+                      await onChanged();
+                    }}
+                  />
+                ) : (
+                  <li
+                    key={credit.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
+                  >
+                    <span>
+                      {credit.customer_label ?? "Customer"} — {credit.amount} KES ({credit.litres} L)
+                      {credit.vehicle_registration ? ` · ${credit.vehicle_registration}` : ""}
+                    </span>
+                    {canCorrectCredit ? (
+                      <div className="flex flex-wrap gap-2">
+                        {credit.credit_sale_id ? (
+                          <Button
+                            type="button"
+                            size="default"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              setConfirmingDeleteCreditId(null);
+                              setEditingCreditId(credit.id);
+                            }}
+                          >
+                            Edit
+                          </Button>
+                        ) : (
+                          <span className="self-center text-xs text-amber-600">Edit unavailable (legacy)</span>
+                        )}
+                        {confirmingDeleteCreditId === credit.id ? (
+                          <>
+                            <span className="self-center text-xs text-muted-foreground">Delete?</span>
+                            <Button
+                              type="button"
+                              size="default"
+                              variant="outline"
+                              className="border-red-200 text-red-700 hover:bg-red-50"
+                              disabled={busy}
+                              onClick={() =>
+                                void run(async () => {
+                                  const supabase = createClient();
+                                  const { error } = await supabase.rpc("delete_customer_credit_sale", {
+                                    p_organisation_id: orgId,
+                                    p_shift_credit_sale_id: credit.id,
+                                  });
+                                  if (error) onError(error.message);
+                                  else setConfirmingDeleteCreditId(null);
+                                })
+                              }
+                            >
+                              Yes, delete
+                            </Button>
+                            <Button
+                              type="button"
+                              size="default"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => setConfirmingDeleteCreditId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="default"
+                            variant="outline"
+                            className="text-red-700 hover:bg-red-50"
+                            disabled={busy}
+                            onClick={() => {
+                              setEditingCreditId(null);
+                              setConfirmingDeleteCreditId(credit.id);
+                            }}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    ) : null}
+                  </li>
+                )
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {(canCorrectCredit || customerPayments.length > 0) && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-foreground">Customer payments this shift</p>
+          {canCorrectCredit ? (
+            <p className="text-xs text-muted-foreground">
+              Payments recorded on the attendant credit screen reduce the customer balance (not shift cash totals).
+            </p>
+          ) : null}
+          {customerPayments.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No customer payments recorded on this shift.</p>
+          ) : (
+            <ul className="space-y-2 text-sm text-foreground">
+              {customerPayments.map((payment) =>
+                editingPaymentId === payment.id ? (
+                  <CustomerPaymentEditForm
+                    key={payment.id}
+                    orgId={orgId}
+                    payment={payment}
+                    disabled={busy}
+                    onCancel={() => setEditingPaymentId(null)}
+                    onError={onError}
+                    onSaved={async () => {
+                      setEditingPaymentId(null);
+                      await onChanged();
+                    }}
+                  />
+                ) : (
+                  <li
+                    key={payment.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
+                  >
+                    <span>
+                      {payment.customer_label ?? "Customer"} — {payment.amount} KES (
+                      {PAYMENT_METHOD_LABELS[payment.payment_method] ?? payment.payment_method})
+                      {payment.note ? ` · ${payment.note}` : ""}
+                    </span>
+                    {canCorrectCredit ? (
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="default"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            setConfirmingDeletePaymentId(null);
+                            setEditingPaymentId(payment.id);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        {confirmingDeletePaymentId === payment.id ? (
+                          <>
+                            <span className="self-center text-xs text-muted-foreground">Delete?</span>
+                            <Button
+                              type="button"
+                              size="default"
+                              variant="outline"
+                              className="border-red-200 text-red-700 hover:bg-red-50"
+                              disabled={busy}
+                              onClick={() =>
+                                void run(async () => {
+                                  const supabase = createClient();
+                                  const { error } = await supabase.rpc("delete_customer_payment", {
+                                    p_organisation_id: orgId,
+                                    p_customer_payment_id: payment.id,
+                                  });
+                                  if (error) onError(error.message);
+                                  else setConfirmingDeletePaymentId(null);
+                                })
+                              }
+                            >
+                              Yes, delete
+                            </Button>
+                            <Button
+                              type="button"
+                              size="default"
+                              variant="outline"
+                              disabled={busy}
+                              onClick={() => setConfirmingDeletePaymentId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="default"
+                            variant="outline"
+                            className="text-red-700 hover:bg-red-50"
+                            disabled={busy}
+                            onClick={() => {
+                              setEditingPaymentId(null);
+                              setConfirmingDeletePaymentId(payment.id);
+                            }}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </div>
+                    ) : null}
+                  </li>
+                )
+              )}
+            </ul>
+          )}
+        </div>
       )}
 
       <div className="flex flex-wrap gap-2">
@@ -658,6 +923,208 @@ export function ShiftReconciliationPanel({
         <ReconciliationSummary outcome={outcome} varianceLabel={varianceLabel} result={result} />
       )}
     </div>
+  );
+}
+
+function CustomerPaymentEditForm({
+  orgId,
+  payment,
+  disabled,
+  onCancel,
+  onError,
+  onSaved,
+}: {
+  orgId: string;
+  payment: CustomerPaymentRow;
+  disabled: boolean;
+  onCancel: () => void;
+  onError: (message: string | null) => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [amount, setAmount] = useState(payment.amount);
+  const [method, setMethod] = useState(payment.payment_method);
+  const [note, setNote] = useState(payment.note ?? "");
+  const [pending, setPending] = useState(false);
+
+  return (
+    <li className="space-y-2 rounded-md border border-brand/30 bg-muted/20 p-3">
+      <p className="text-xs font-medium text-foreground">
+        Edit customer payment — {payment.customer_label ?? "Customer"}
+      </p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <Input placeholder="Amount (KES)" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <select className={selectClassName} value={method} onChange={(e) => setMethod(e.target.value)}>
+          <option value="cash">Cash</option>
+          <option value="m_pesa">M-Pesa</option>
+          <option value="other">Other</option>
+        </select>
+        <Input
+          className="sm:col-span-2"
+          placeholder="Note (optional)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          className="bg-brand text-white"
+          disabled={disabled || pending}
+          onClick={async () => {
+            onError(null);
+            const amountParsed = moneySchema.safeParse(amount.trim());
+            if (!amountParsed.success) {
+              onError("Enter a valid payment amount.");
+              return;
+            }
+            setPending(true);
+            const supabase = createClient();
+            const { error } = await supabase.rpc("update_customer_payment", {
+              p_organisation_id: orgId,
+              p_customer_payment_id: payment.id,
+              p_amount: Number(amountParsed.data),
+              p_payment_method: method,
+              p_note: note.trim() || undefined,
+            });
+            setPending(false);
+            if (error) {
+              onError(error.message);
+              return;
+            }
+            await onSaved();
+          }}
+        >
+          {pending ? "Saving…" : "Save changes"}
+        </Button>
+        <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+function CreditSaleEditForm({
+  orgId,
+  credit,
+  creditCustomers,
+  fuelProducts,
+  disabled,
+  onCancel,
+  onError,
+  onSaved,
+}: {
+  orgId: string;
+  credit: CreditSaleRow;
+  creditCustomers: CreditCustomerOption[];
+  fuelProducts: FuelProductOption[];
+  disabled: boolean;
+  onCancel: () => void;
+  onError: (message: string | null) => void;
+  onSaved: () => Promise<void>;
+}) {
+  const initialCustomerId =
+    credit.customer_id ??
+    creditCustomers.find((c) => c.name === credit.customer_label)?.id ??
+    creditCustomers[0]?.id ??
+    "";
+
+  const [customerId, setCustomerId] = useState(initialCustomerId);
+  const [fuelId, setFuelId] = useState(credit.fuel_product_id ?? fuelProducts[0]?.id ?? "");
+  const [vehicleReg, setVehicleReg] = useState(credit.vehicle_registration ?? "");
+  const [litres, setLitres] = useState(credit.litres);
+  const [pending, setPending] = useState(false);
+
+  const customer = creditCustomers.find((c) => c.id === customerId);
+
+  return (
+    <li className="space-y-2 rounded-md border border-brand/30 bg-muted/20 p-3">
+      <p className="text-xs font-medium text-foreground">Edit credit sale</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <select
+          className={selectClassName}
+          value={customerId}
+          onChange={(e) => {
+            setCustomerId(e.target.value);
+            setVehicleReg("");
+          }}
+        >
+          {creditCustomers.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name} ({c.customer_number})
+            </option>
+          ))}
+        </select>
+        <select className={selectClassName} value={fuelId} onChange={(e) => setFuelId(e.target.value)}>
+          {fuelProducts.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+        {customer && customer.vehicles.length > 0 ? (
+          <select
+            className={cn(selectClassName, "sm:col-span-2")}
+            value={vehicleReg}
+            onChange={(e) => setVehicleReg(e.target.value)}
+          >
+            <option value="">Select number plate</option>
+            {customer.vehicles.map((plate) => (
+              <option key={plate} value={plate}>
+                {plate}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        <Input
+          className="sm:col-span-2"
+          placeholder="Litres"
+          value={litres}
+          onChange={(e) => setLitres(e.target.value)}
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          className="bg-brand text-white"
+          disabled={disabled || pending}
+          onClick={async () => {
+            onError(null);
+            const litresParsed = litresSchema.safeParse(litres.trim());
+            if (!litresParsed.success || !customerId || !fuelId) {
+              onError("Pick customer, fuel, and litres.");
+              return;
+            }
+            const plates = customer?.vehicles ?? [];
+            if (plates.length > 0 && !vehicleReg) {
+              onError("Select the customer number plate.");
+              return;
+            }
+            setPending(true);
+            const supabase = createClient();
+            const { error } = await supabase.rpc("update_customer_credit_sale", {
+              p_organisation_id: orgId,
+              p_shift_credit_sale_id: credit.id,
+              p_customer_id: customerId,
+              p_fuel_product_id: fuelId,
+              p_litres: Number(litresParsed.data),
+              p_vehicle_registration: vehicleReg || undefined,
+            });
+            setPending(false);
+            if (error) {
+              onError(error.message);
+              return;
+            }
+            await onSaved();
+          }}
+        >
+          {pending ? "Saving…" : "Save changes"}
+        </Button>
+        <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </li>
   );
 }
 
