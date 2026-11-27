@@ -44,7 +44,7 @@ After deploy, copy production URLs into:
 
 ## Mobile (EAS → Google Play)
 
-Config: [`apps/mobile/eas.json`](./apps/mobile/eas.json), package `co.ke.pampesa.app`.
+Config: [`apps/mobile/eas.json`](./apps/mobile/eas.json), Android application id `com.pampesa.app`.
 
 EAS **production** environment (dashboard, not git):
 

@@ -1,7 +1,9 @@
-import { Text, View } from "react-native";
+import * as WebBrowser from "expo-web-browser";
+import { Pressable, Text, View } from "react-native";
 import { useAttendant } from "@/context/attendant-context";
 import { SignOutCard } from "@/components/sign-out-button";
 import { AppScreen, Card, SectionTitle } from "@/components/ui/mobile-ui";
+import { privacyPolicyUrl } from "@/lib/station-web";
 
 export default function AccountScreen() {
   const { workspace, signOut, shift, loading } = useAttendant();
@@ -31,6 +33,15 @@ export default function AccountScreen() {
           </Text>
         )}
       </Card>
+      {privacyPolicyUrl() ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => void WebBrowser.openBrowserAsync(privacyPolicyUrl()!)}
+          className="items-center py-2"
+        >
+          <Text className="text-sm font-medium text-slate-500 underline">Privacy policy</Text>
+        </Pressable>
+      ) : null}
       <SignOutCard onPress={() => void signOut()} />
     </AppScreen>
   );

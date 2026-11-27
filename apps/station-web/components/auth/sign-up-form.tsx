@@ -9,6 +9,7 @@ import { z } from "zod";
 import { emailSchema, passwordSchema } from "@pampesa/validation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { authRedirectBaseUrl } from "@/lib/auth-redirect-base";
 import { createClient } from "@/lib/supabase/client";
 
 const signUpSchema = z.object({
@@ -31,7 +32,7 @@ export function SignUpForm() {
   async function onSubmit(values: SignUpFormValues) {
     setError(null);
     const supabase = createClient();
-    const redirectTo = `${window.location.origin}/auth/callback?next=/onboarding/organisation`;
+    const redirectTo = `${authRedirectBaseUrl()}/auth/callback?next=/onboarding/organisation`;
     const email = values.email.trim().toLowerCase();
     const { data, error: signUpError } = await supabase.auth.signUp({
       email,

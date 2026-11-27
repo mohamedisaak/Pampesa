@@ -29,7 +29,6 @@ import {
   TrendingUp,
   Truck,
   Users,
-  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import { PAMPESA_APP_NAME } from "@pampesa/shared-types";

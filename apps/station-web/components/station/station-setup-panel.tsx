@@ -280,9 +280,18 @@ export function StationSetupPanel({
           const machineNozzles = nozzles.filter((n) => n.machine_id === machine.id);
           return (
             <div key={machine.id} className="rounded-lg border p-3">
-              <p className="font-medium">
-                {machine.name} ({machine.machine_number}) — {machine.nozzle_count} nozzle(s)
-              </p>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="font-medium">
+                  {machine.name} ({machine.machine_number}) — {machine.nozzle_count} nozzle(s)
+                </p>
+                <DeleteMachineButton
+                  orgId={orgId}
+                  stationId={stationId}
+                  machine={machine}
+                  onError={setGlobalError}
+                  onDeleted={refresh}
+                />
+              </div>
               <ul className="mt-2 space-y-2 text-sm">
                 {machineNozzles.map((nozzle) => (
                   <NozzleConfigureRow
@@ -619,6 +628,79 @@ function FuelPriceRow({
         {existing ? "Update" : "Enable"}
       </Button>
     </form>
+  );
+}
+
+function DeleteMachineButton({
+  orgId,
+  stationId,
+  machine,
+  onError,
+  onDeleted,
+}: {
+  orgId: string;
+  stationId: string;
+  machine: Machine;
+  onError: (msg: string | null) => void;
+  onDeleted: () => Promise<void>;
+}) {
+  const [pending, setPending] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  return confirming ? (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-xs text-gray-600">Remove {machine.name}?</span>
+      <Button
+        type="button"
+        size="default"
+        variant="outline"
+        className="h-8 border-red-200 text-red-700 hover:bg-red-50"
+        disabled={pending}
+        onClick={async () => {
+          onError(null);
+          setPending(true);
+          const supabase = createClient();
+          const { error } = await supabase.rpc("delete_machine", {
+            p_organisation_id: orgId,
+            p_station_id: stationId,
+            p_machine_id: machine.id,
+          });
+          setPending(false);
+          if (error) {
+            onError(error.message);
+            setConfirming(false);
+            return;
+          }
+          setConfirming(false);
+          await onDeleted();
+        }}
+      >
+        {pending ? "Removing…" : "Yes, delete"}
+      </Button>
+      <Button
+        type="button"
+        size="default"
+        variant="outline"
+        className="h-8"
+        disabled={pending}
+        onClick={() => setConfirming(false)}
+      >
+        Cancel
+      </Button>
+    </div>
+  ) : (
+    <Button
+      type="button"
+      size="default"
+      variant="outline"
+      className="h-8 text-red-700 hover:bg-red-50"
+      onClick={() => {
+        onError(null);
+        setConfirming(true);
+      }}
+    >
+      Delete machine
+    </Button>
   );
 }
 

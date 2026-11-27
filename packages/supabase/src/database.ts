@@ -197,6 +197,14 @@ export type Database = {
         };
         Returns: string;
       };
+      delete_machine: {
+        Args: {
+          p_organisation_id: string;
+          p_station_id: string;
+          p_machine_id: string;
+        };
+        Returns: void;
+      };
       configure_nozzle: {
         Args: {
           p_organisation_id: string;

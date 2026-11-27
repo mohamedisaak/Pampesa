@@ -5,6 +5,7 @@ import { useState } from "react";
 import { emailSchema } from "@pampesa/validation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { authRedirectBaseUrl } from "@/lib/auth-redirect-base";
 import { createClient } from "@/lib/supabase/client";
 
 export function ForgotPasswordForm({ initialEmail = "" }: { initialEmail?: string }) {
@@ -24,7 +25,7 @@ export function ForgotPasswordForm({ initialEmail = "" }: { initialEmail?: strin
     }
     setPending(true);
     const supabase = createClient();
-    const redirectTo = `${window.location.origin}/auth/callback?next=/auth/update-password`;
+    const redirectTo = `${authRedirectBaseUrl()}/auth/callback?next=/auth/update-password`;
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(parsed.data, {
       redirectTo,
     });

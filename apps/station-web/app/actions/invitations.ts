@@ -19,6 +19,7 @@ export async function inviteOrganisationMember(orgId: string, formData: FormData
     return { error: error.message };
   }
 
-  const base = process.env.NEXT_PUBLIC_STATION_WEB_URL ?? "http://localhost:3000";
+  const base =
+    process.env.NEXT_PUBLIC_STATION_WEB_URL?.trim().replace(/\/$/, "") ?? "http://localhost:3000";
   return { inviteUrl: `${base}/invite/${token}` };
 }

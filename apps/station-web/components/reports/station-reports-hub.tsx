@@ -26,7 +26,6 @@ type Props = {
   stationId: string;
   stationName: string;
   stationCode: string;
-  orgName: string;
   reportReady: boolean;
   initialReport: OperationsReport | null;
   outstandings: OutstandingCustomer[];
@@ -50,7 +49,6 @@ export function StationReportsHub({
   stationId,
   stationName,
   stationCode,
-  orgName,
   reportReady,
   initialReport,
   outstandings,

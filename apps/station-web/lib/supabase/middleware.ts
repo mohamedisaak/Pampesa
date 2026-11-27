@@ -35,8 +35,9 @@ export async function updateSession(request: NextRequest) {
   const isAuthRoute = pathname.startsWith("/auth");
   const isPublicHome = pathname === "/";
   const isInvite = pathname.startsWith("/invite/");
+  const isPrivacyPolicy = pathname === "/privacy";
 
-  if (!user && !isAuthRoute && !isPublicHome && !isInvite) {
+  if (!user && !isAuthRoute && !isPublicHome && !isInvite && !isPrivacyPolicy) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
     url.searchParams.set("next", pathname);

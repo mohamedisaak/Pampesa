@@ -8,10 +8,11 @@
     "scheme": "pampesa",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pampesa.app"
     },
     "android": {
-      "package": "co.ke.pampesa.app",
+      "package": "com.pampesa.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

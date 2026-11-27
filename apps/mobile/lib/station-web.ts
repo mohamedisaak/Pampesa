@@ -5,6 +5,11 @@ export function stationWebBaseUrl(): string | null {
   return raw.replace(/\/$/, "");
 }
 
+export function privacyPolicyUrl(): string | null {
+  const base = stationWebBaseUrl();
+  return base ? `${base}/privacy` : null;
+}
+
 export function stationWebHandoffUrl(accessToken: string, refreshToken: string, nextPath = "/dashboard") {
   const base = stationWebBaseUrl();
   if (!base) return null;

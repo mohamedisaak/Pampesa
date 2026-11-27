@@ -136,6 +136,15 @@ export default async function Home() {
           </Link>
         </div>
       </section>
+
+      <footer className="border-t border-[#F2F2EE]/15">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-[#F2F2EE]/65">
+          <span>© {new Date().getFullYear()} {PAMPESA_APP_NAME}</span>
+          <Link href="/privacy" className="hover:text-[#F2F2EE]">
+            Privacy policy
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

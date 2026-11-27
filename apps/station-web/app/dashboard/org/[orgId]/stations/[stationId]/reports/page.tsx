@@ -21,15 +21,12 @@ export default async function StationReportsPage({ params }: Props) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/auth/login");
 
-  const [{ data: station }, { data: org }] = await Promise.all([
-    supabase
-      .from("stations")
-      .select("id, name, station_code")
-      .eq("id", stationId)
-      .eq("organisation_id", orgId)
-      .maybeSingle(),
-    supabase.from("organisations").select("name").eq("id", orgId).maybeSingle(),
-  ]);
+  const { data: station } = await supabase
+    .from("stations")
+    .select("id, name, station_code")
+    .eq("id", stationId)
+    .eq("organisation_id", orgId)
+    .maybeSingle();
   if (!station) notFound();
 
   const range = last30Days();
@@ -100,7 +97,6 @@ export default async function StationReportsPage({ params }: Props) {
         stationId={stationId}
         stationName={station.name}
         stationCode={station.station_code}
-        orgName={org?.name ?? "Organisation"}
         reportReady={!migrationError}
         initialReport={initialReport}
         outstandings={outstandings}
