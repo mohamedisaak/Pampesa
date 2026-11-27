@@ -68,6 +68,7 @@ export type StationShiftBundle = {
     closing_dip: string | null;
   }>;
   inventoryMigrationError: ReturnType<typeof getSchemaMigrationError>;
+  lastClosingByNozzle: Record<string, string>;
 };
 
 type LoadOptions = {
@@ -278,6 +279,21 @@ export async function loadStationShiftBundle(
   const filterByShift = <T extends { shift_id: string }>(rows: T[] | null) =>
     (rows ?? []).filter((row) => shiftIds.has(row.shift_id));
 
+  const { data: nozzleClosingHistory } = await supabase
+    .from("shift_nozzle_assignments")
+    .select("nozzle_id, closing_reading, assignment_end")
+    .eq("station_id", stationId)
+    .not("closing_reading", "is", null)
+    .order("assignment_end", { ascending: false, nullsFirst: false });
+
+  const lastClosingByNozzle: Record<string, string> = {};
+  for (const row of nozzleClosingHistory ?? []) {
+    const nozzleId = row.nozzle_id as string;
+    if (!lastClosingByNozzle[nozzleId]) {
+      lastClosingByNozzle[nozzleId] = String(row.closing_reading);
+    }
+  }
+
   return {
     station,
     stationEmployees,
@@ -388,5 +404,6 @@ export async function loadStationShiftBundle(
       closing_dip: d.closing_dip != null ? String(d.closing_dip) : null,
     })),
     inventoryMigrationError,
+    lastClosingByNozzle,
   };
 }

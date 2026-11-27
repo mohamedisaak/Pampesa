@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -47,6 +47,7 @@ type Props = {
   openShifts: OpenShift[];
   machineAssignments: MachineAssignment[];
   nozzleAssignments: NozzleAssignment[];
+  lastClosingByNozzle: Record<string, string>;
 };
 
 const openShiftSchema = z.object({
@@ -69,6 +70,7 @@ export function ShiftOperationsPanel({
   openShifts,
   machineAssignments,
   nozzleAssignments,
+  lastClosingByNozzle,
 }: Props) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -168,6 +170,7 @@ export function ShiftOperationsPanel({
               otherOpenShifts={openShifts.filter(
                 (s) => s.id !== shift.id && (s.status === "open" || s.status === "reopened")
               )}
+              lastClosingByNozzle={lastClosingByNozzle}
               onError={setError}
               onChanged={refresh}
             />
@@ -188,6 +191,7 @@ function ShiftCard({
   machineAssignments,
   nozzleAssignments,
   otherOpenShifts,
+  lastClosingByNozzle,
   onError,
   onChanged,
 }: {
@@ -200,6 +204,7 @@ function ShiftCard({
   machineAssignments: MachineAssignment[];
   nozzleAssignments: NozzleAssignment[];
   otherOpenShifts: OpenShift[];
+  lastClosingByNozzle: Record<string, string>;
   onError: (msg: string | null) => void;
   onChanged: () => Promise<void>;
 }) {
@@ -267,6 +272,7 @@ function ShiftCard({
         assignedNozzleIds={assignedNozzleIds}
         nozzleAssignments={nozzleAssignments}
         otherOpenShifts={otherOpenShifts}
+        lastClosingByNozzle={lastClosingByNozzle}
         onError={onError}
         onChanged={onChanged}
       />
@@ -282,6 +288,7 @@ function NozzleSection({
   assignedNozzleIds,
   nozzleAssignments,
   otherOpenShifts,
+  lastClosingByNozzle,
   onError,
   onChanged,
 }: {
@@ -292,6 +299,7 @@ function NozzleSection({
   assignedNozzleIds: Set<string>;
   nozzleAssignments: NozzleAssignment[];
   otherOpenShifts: OpenShift[];
+  lastClosingByNozzle: Record<string, string>;
   onError: (msg: string | null) => void;
   onChanged: () => Promise<void>;
 }) {
@@ -300,6 +308,12 @@ function NozzleSection({
     defaultValues: { openingReading: "" },
   });
   const [pickNozzle, setPickNozzle] = useState(nozzles[0]?.id ?? "");
+  const expectedOpening = lastClosingByNozzle[pickNozzle];
+
+  useEffect(() => {
+    const last = lastClosingByNozzle[pickNozzle];
+    if (last) readingForm.setValue("openingReading", last);
+  }, [pickNozzle, lastClosingByNozzle, readingForm]);
 
   return (
     <div className="mt-4 space-y-2">
@@ -348,7 +362,12 @@ function NozzleSection({
           <select
             className="h-10 rounded-md border border-input bg-muted/40 px-3 text-sm text-foreground"
             value={pickNozzle}
-            onChange={(e) => setPickNozzle(e.target.value)}
+            onChange={(e) => {
+              const id = e.target.value;
+              setPickNozzle(id);
+              const last = lastClosingByNozzle[id];
+              if (last) readingForm.setValue("openingReading", last);
+            }}
           >
             {nozzles
               .filter((n) => !assignedNozzleIds.has(n.id))
@@ -358,6 +377,15 @@ function NozzleSection({
                 </option>
               ))}
           </select>
+          {expectedOpening ? (
+            <p className="w-full text-xs text-amber-800 sm:w-auto">
+              Opening must match last closing: {expectedOpening} L
+            </p>
+          ) : (
+            <p className="w-full text-xs text-muted-foreground sm:w-auto">
+              No previous closing on file for this nozzle.
+            </p>
+          )}
           <Input className="w-36" placeholder="Opening L" {...readingForm.register("openingReading")} />
           <Button type="submit" disabled={readingForm.formState.isSubmitting}>
             Record opening

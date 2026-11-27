@@ -35,6 +35,7 @@ export type AttendantWorkspace = {
     machine_id: string;
     nozzle_number: number;
     fuel_product_id: string | null;
+    last_closing_reading?: string | number | null;
   }>;
   machine_assignments?: Array<{ id: string; machine_id: string }>;
   nozzle_assignments?: Array<{

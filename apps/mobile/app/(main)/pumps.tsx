@@ -50,11 +50,25 @@ export default function PumpsScreen() {
     return availableNozzles[0]?.id ?? "";
   }, [availableNozzles, nozzleId]);
 
+  const selectedNozzleMeta = useMemo(
+    () => configuredNozzles.find((n) => n.id === selectedNozzle),
+    [configuredNozzles, selectedNozzle]
+  );
+
   useEffect(() => {
     if (nozzleId && !availableNozzles.some((n) => n.id === nozzleId)) {
       setNozzleId("");
     }
   }, [availableNozzles, nozzleId]);
+
+  useEffect(() => {
+    const last = selectedNozzleMeta?.last_closing_reading;
+    if (last != null && String(last) !== "") {
+      setOpeningReading(String(last));
+    } else {
+      setOpeningReading("");
+    }
+  }, [selectedNozzle, selectedNozzleMeta?.last_closing_reading]);
 
   if (!shift || !orgId) {
     return (
@@ -141,6 +155,16 @@ export default function PumpsScreen() {
                 />
               ))}
             </View>
+            {selectedNozzleMeta?.last_closing_reading != null &&
+            String(selectedNozzleMeta.last_closing_reading) !== "" ? (
+              <Text className="mb-2 text-sm text-amber-800">
+                Opening must match last closing: {String(selectedNozzleMeta.last_closing_reading)} L
+              </Text>
+            ) : (
+              <Text className="mb-2 text-sm text-slate-500">
+                No previous closing on file for this nozzle — enter the meter reading as shown.
+              </Text>
+            )}
             <Field
               label="Opening litres"
               keyboardType="decimal-pad"

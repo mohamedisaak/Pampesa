@@ -68,6 +68,7 @@ export default async function StationShiftsPage({ params }: Props) {
             openShifts={bundle.shifts}
             machineAssignments={bundle.machineAssignments}
             nozzleAssignments={bundle.nozzleAssignments}
+            lastClosingByNozzle={bundle.lastClosingByNozzle}
           />
         )}
       </div>
