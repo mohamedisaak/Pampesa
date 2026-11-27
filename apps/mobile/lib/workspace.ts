@@ -44,7 +44,7 @@ export type AttendantWorkspace = {
     closing_reading: string | null;
     status: string;
   }>;
-  credit_customers?: Array<{ id: string; name: string; customer_number: string }>;
+  credit_customers?: Array<{ id: string; name: string; customer_number: string; vehicles?: string[] }>;
   fuel_products?: Array<{ id: string; label: string; selling_price?: string | null }>;
   till_movements?: Array<{ id: string; kind: string; amount: string; note: string | null }>;
   credit_sales?: Array<{
@@ -54,6 +54,7 @@ export type AttendantWorkspace = {
     customer_label: string | null;
     customer_id: string | null;
     fuel_product_id: string | null;
+    vehicle_registration?: string | null;
   }>;
 };
 

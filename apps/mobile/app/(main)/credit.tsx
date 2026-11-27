@@ -50,6 +50,7 @@ export default function CreditScreen() {
   );
 
   const [creditCustomerId, setCreditCustomerId] = useState("");
+  const [creditVehicleReg, setCreditVehicleReg] = useState("");
   const [creditFuelId, setCreditFuelId] = useState(fuels[0]?.id ?? "");
   const [saleMode, setSaleMode] = useState<SaleEntryMode>("litres");
   const [creditLitres, setCreditLitres] = useState("");
@@ -62,6 +63,7 @@ export default function CreditScreen() {
   const [editOpen, setEditOpen] = useState(false);
   const [editSaleId, setEditSaleId] = useState("");
   const [editCustomerId, setEditCustomerId] = useState("");
+  const [editVehicleReg, setEditVehicleReg] = useState("");
   const [editFuelId, setEditFuelId] = useState(fuels[0]?.id ?? "");
   const [editSaleMode, setEditSaleMode] = useState<SaleEntryMode>("litres");
   const [editLitres, setEditLitres] = useState("");
@@ -71,6 +73,7 @@ export default function CreditScreen() {
     setEditOpen(false);
     setEditSaleId("");
     setEditCustomerId("");
+    setEditVehicleReg("");
     setEditFuelId(fuels[0]?.id ?? "");
     setEditSaleMode("litres");
     setEditLitres("");
@@ -88,6 +91,7 @@ export default function CreditScreen() {
   const openEdit = (sale: NonNullable<AttendantWorkspace["credit_sales"]>[number]) => {
     setEditSaleId(sale.id);
     setEditCustomerId(resolveCustomerId(sale));
+    setEditVehicleReg(sale.vehicle_registration ?? "");
     setEditFuelId(sale.fuel_product_id ?? fuels[0]?.id ?? "");
     setEditLitres(String(sale.litres ?? ""));
     setEditAmount(String(sale.amount ?? ""));
@@ -114,10 +118,43 @@ export default function CreditScreen() {
     setEditSaleMode(mode);
   };
 
+  const selectedCreditCustomer = customers.find((c) => c.id === creditCustomerId);
+  const creditVehicleOptions: PickerOption[] = useMemo(
+    () =>
+      (selectedCreditCustomer?.vehicles ?? []).map((plate) => ({
+        id: plate,
+        title: plate,
+        subtitle: selectedCreditCustomer?.name,
+        searchText: plate,
+      })),
+    [selectedCreditCustomer]
+  );
+
+  const selectedEditCustomer = customers.find((c) => c.id === editCustomerId);
+  const editVehicleOptions: PickerOption[] = useMemo(
+    () =>
+      (selectedEditCustomer?.vehicles ?? []).map((plate) => ({
+        id: plate,
+        title: plate,
+        subtitle: selectedEditCustomer?.name,
+        searchText: plate,
+      })),
+    [selectedEditCustomer]
+  );
+
+  const vehicleArg = (customerId: string, reg: string) => {
+    const cust = customers.find((c) => c.id === customerId);
+    const plates = cust?.vehicles ?? [];
+    if (plates.length === 0) return undefined;
+    if (!reg.trim()) throw new Error("Select a number plate");
+    return reg.trim();
+  };
+
   const saveNewCreditSale = async () => {
     if (!creditCustomerId || !creditFuelId) {
       throw new Error("Select customer and fuel");
     }
+    const p_vehicle_registration = vehicleArg(creditCustomerId, creditVehicleReg);
     const supabase = createClient();
     if (saleMode === "litres") {
       const litres = litresSchema.safeParse(creditLitres.trim());
@@ -128,9 +165,11 @@ export default function CreditScreen() {
         p_customer_id: creditCustomerId,
         p_fuel_product_id: creditFuelId,
         p_litres: Number(litres.data),
+        p_vehicle_registration,
       });
       if (rpcError) throw new Error(rpcError.message);
       setCreditLitres("");
+      setCreditVehicleReg("");
     } else {
       const amount = moneySchema.safeParse(creditAmount.trim());
       if (!amount.success) throw new Error("Enter sale amount");
@@ -140,9 +179,11 @@ export default function CreditScreen() {
         p_customer_id: creditCustomerId,
         p_fuel_product_id: creditFuelId,
         p_sale_amount: Number(amount.data),
+        p_vehicle_registration,
       });
       if (rpcError) throw new Error(rpcError.message);
       setCreditAmount("");
+      setCreditVehicleReg("");
     }
     Alert.alert("Recorded", "Credit sale recorded.");
   };
@@ -152,6 +193,7 @@ export default function CreditScreen() {
     if (!editCustomerId || !editFuelId) {
       throw new Error("Select customer and fuel");
     }
+    const p_vehicle_registration = vehicleArg(editCustomerId, editVehicleReg);
     const supabase = createClient();
     if (editSaleMode === "litres") {
       const litres = litresSchema.safeParse(editLitres.trim());
@@ -162,6 +204,7 @@ export default function CreditScreen() {
         p_customer_id: editCustomerId,
         p_fuel_product_id: editFuelId,
         p_litres: Number(litres.data),
+        p_vehicle_registration,
       });
       if (rpcError) throw new Error(rpcError.message);
     } else {
@@ -173,6 +216,7 @@ export default function CreditScreen() {
         p_customer_id: editCustomerId,
         p_fuel_product_id: editFuelId,
         p_sale_amount: Number(amount.data),
+        p_vehicle_registration,
       });
       if (rpcError) throw new Error(rpcError.message);
     }
@@ -235,8 +279,24 @@ export default function CreditScreen() {
               placeholder="Search or select customer"
               options={customerOptions}
               value={creditCustomerId}
-              onChange={setCreditCustomerId}
+              onChange={(id) => {
+                setCreditCustomerId(id);
+                setCreditVehicleReg("");
+              }}
             />
+            {creditVehicleOptions.length > 0 ? (
+              <SearchablePicker
+                label="Number plate"
+                placeholder="Select vehicle plate"
+                options={creditVehicleOptions}
+                value={creditVehicleReg}
+                onChange={setCreditVehicleReg}
+              />
+            ) : creditCustomerId ? (
+              <Text className="mb-3 text-xs text-amber-700">
+                This customer has no plates on file — ask the manager to add them in station Customers.
+              </Text>
+            ) : null}
             <Text className="mb-2 text-xs font-medium uppercase text-slate-500">Fuel</Text>
             <View className="mb-3 flex-row flex-wrap gap-2">
               {fuels.map((p) => (
@@ -303,6 +363,7 @@ export default function CreditScreen() {
                   <Text className="text-sm font-medium text-slate-800">{c.customer_label}</Text>
                   <Text className="text-xs text-slate-500">
                     {c.amount} KES · {c.litres} L
+                    {c.vehicle_registration ? ` · ${c.vehicle_registration}` : ""}
                   </Text>
                 </View>
                 <Text className="text-xs font-semibold text-brand">Edit</Text>
@@ -318,8 +379,20 @@ export default function CreditScreen() {
           placeholder="Search or select customer"
           options={customerOptions}
           value={editCustomerId}
-          onChange={setEditCustomerId}
+          onChange={(id) => {
+            setEditCustomerId(id);
+            setEditVehicleReg("");
+          }}
         />
+        {editVehicleOptions.length > 0 ? (
+          <SearchablePicker
+            label="Number plate"
+            placeholder="Select vehicle plate"
+            options={editVehicleOptions}
+            value={editVehicleReg}
+            onChange={setEditVehicleReg}
+          />
+        ) : null}
         <Text className="mb-2 text-xs font-medium uppercase text-slate-500">Fuel</Text>
         <View className="mb-3 flex-row flex-wrap gap-2">
           {fuels.map((p) => (

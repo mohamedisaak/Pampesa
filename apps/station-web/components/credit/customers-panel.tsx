@@ -10,6 +10,7 @@ import { customerNameSchema, customerNumberSchema, kenyanPhoneSchema, moneySchem
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
+import { formatVehiclePlates, parseVehiclePlates } from "@/lib/customer-vehicles";
 
 export type CustomerRow = {
   id: string;
@@ -19,6 +20,7 @@ export type CustomerRow = {
   credit_status: string;
   credit_limit: string;
   balance: string;
+  vehicles: string[];
 };
 
 const createSchema = z.object({
@@ -26,6 +28,7 @@ const createSchema = z.object({
   customerNumber: customerNumberSchema,
   phone: z.union([z.literal(""), kenyanPhoneSchema]),
   creditLimit: z.union([z.literal(""), moneySchema]),
+  vehiclePlates: z.string().optional(),
 });
 
 const paymentSchema = z.object({
@@ -53,10 +56,14 @@ export function CustomersPanel({
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [receiving, setReceiving] = useState<CustomerRow | null>(null);
+  const [editingVehicles, setEditingVehicles] = useState<CustomerRow | null>(null);
+  const [vehiclePlatesDraft, setVehiclePlatesDraft] = useState("");
+  const [deleting, setDeleting] = useState<CustomerRow | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const form = useForm<z.infer<typeof createSchema>>({
     resolver: zodResolver(createSchema),
-    defaultValues: { name: "", customerNumber: "", phone: "", creditLimit: "" },
+    defaultValues: { name: "", customerNumber: "", phone: "", creditLimit: "", vehiclePlates: "" },
   });
 
   const payForm = useForm<z.infer<typeof paymentSchema>>({
@@ -69,7 +76,7 @@ export function CustomersPanel({
   }
 
   const visible = customers.filter((c) => {
-    const hay = `${c.name} ${c.phone ?? ""} ${c.customer_number}`.toLowerCase();
+    const hay = `${c.name} ${c.phone ?? ""} ${c.customer_number} ${formatVehiclePlates(c.vehicles)}`.toLowerCase();
     return hay.includes(query.trim().toLowerCase());
   });
   const receivable = customers.reduce((sum, c) => sum + Math.max(0, Number(c.balance) || 0), 0);
@@ -123,9 +130,14 @@ export function CustomersPanel({
                   <div>
                     <p className="text-sm font-medium text-slate-900">{c.name}</p>
                     <p className="text-xs text-slate-400">{c.phone || "No phone"}</p>
+                    {c.vehicles.length > 0 ? (
+                      <p className="text-xs text-slate-500">Plates: {formatVehiclePlates(c.vehicles)}</p>
+                    ) : (
+                      <p className="text-xs text-amber-700">No number plates registered</p>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={
                       balance > 0
@@ -168,9 +180,26 @@ export function CustomersPanel({
                       Receive
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className="rounded-lg border border-slate-200 px-2 py-1 text-xs"
+                    onClick={() => {
+                      setEditingVehicles(c);
+                      setVehiclePlatesDraft(c.vehicles.join("\n"));
+                    }}
+                  >
+                    Plates
+                  </button>
                   <Link href={statementHref(c.id)} className="text-xs font-medium text-slate-500">
                     Statement
                   </Link>
+                  <button
+                    type="button"
+                    className="rounded-lg border border-red-200 px-2 py-1 text-xs text-red-700"
+                    onClick={() => setDeleting(c)}
+                  >
+                    Delete
+                  </button>
                 </div>
               </div>
             );
@@ -185,12 +214,14 @@ export function CustomersPanel({
             onSubmit={form.handleSubmit(async (values) => {
               setError(null);
               const supabase = createClient();
+              const plates = parseVehiclePlates(values.vehiclePlates ?? "");
               const { error: rpcError } = await supabase.rpc("create_customer", {
                 p_organisation_id: orgId,
                 p_name: values.name,
                 p_customer_number: values.customerNumber || undefined,
                 p_phone: values.phone || undefined,
                 p_credit_limit: values.creditLimit ? Number(values.creditLimit) : undefined,
+                p_vehicle_registrations: plates.length > 0 ? plates : undefined,
               });
               if (rpcError) {
                 setError(rpcError.message);
@@ -206,6 +237,14 @@ export function CustomersPanel({
             <Input placeholder="Customer code (optional)" {...form.register("customerNumber")} />
             <Input placeholder="Phone +2547…" {...form.register("phone")} />
             <Input placeholder="Credit limit KES" {...form.register("creditLimit")} />
+            <textarea
+              placeholder="Number plates (one per line)"
+              className="min-h-20 w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+              {...form.register("vehiclePlates")}
+            />
+            <p className="text-xs text-slate-500">
+              Attendants must pick a plate when recording credit if plates are listed here.
+            </p>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" className="h-9 rounded-lg px-3 text-sm" onClick={() => setAdding(false)}>
                 Cancel
@@ -215,6 +254,97 @@ export function CustomersPanel({
               </Button>
             </div>
           </form>
+        </div>
+      )}
+
+      {editingVehicles && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <form
+            className="w-full max-w-md space-y-2 rounded-2xl bg-white p-5"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setError(null);
+              const supabase = createClient();
+              const plates = parseVehiclePlates(vehiclePlatesDraft);
+              const { error: rpcError } = await supabase.rpc("set_customer_vehicles", {
+                p_organisation_id: orgId,
+                p_customer_id: editingVehicles.id,
+                p_vehicle_registrations: plates,
+              });
+              if (rpcError) {
+                setError(rpcError.message);
+                return;
+              }
+              setEditingVehicles(null);
+              setVehiclePlatesDraft("");
+              await refresh();
+            }}
+          >
+            <h2 className="text-lg font-semibold">Number plates</h2>
+            <p className="text-sm text-slate-500">{editingVehicles.name}</p>
+            <textarea
+              value={vehiclePlatesDraft}
+              onChange={(e) => setVehiclePlatesDraft(e.target.value)}
+              placeholder="One plate per line, e.g. KDG 123A"
+              className="min-h-28 w-full rounded-md border border-gray-200 px-3 py-2 text-sm"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                className="h-9 rounded-lg px-3 text-sm"
+                onClick={() => {
+                  setEditingVehicles(null);
+                  setVehiclePlatesDraft("");
+                }}
+              >
+                Cancel
+              </button>
+              <Button type="submit" variant="blue">
+                Save plates
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {deleting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5">
+            <h2 className="text-lg font-semibold">Delete customer?</h2>
+            <p className="text-sm text-slate-600">
+              Remove <strong>{deleting.name}</strong>? Only customers with no credit or payment history can be
+              deleted.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="h-9 rounded-lg px-3 text-sm" onClick={() => setDeleting(null)}>
+                Cancel
+              </button>
+              <Button
+                type="button"
+                variant="outline"
+                className="border-red-200 text-red-700 hover:bg-red-50"
+                disabled={deleteBusy}
+                onClick={async () => {
+                  setError(null);
+                  setDeleteBusy(true);
+                  const supabase = createClient();
+                  const { error: rpcError } = await supabase.rpc("delete_customer", {
+                    p_organisation_id: orgId,
+                    p_customer_id: deleting.id,
+                  });
+                  setDeleteBusy(false);
+                  if (rpcError) {
+                    setError(rpcError.message);
+                    return;
+                  }
+                  setDeleting(null);
+                  await refresh();
+                }}
+              >
+                {deleteBusy ? "Deleting…" : "Yes, delete"}
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 

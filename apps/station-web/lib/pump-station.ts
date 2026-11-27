@@ -207,6 +207,7 @@ export async function loadPumpSnapshot(
     catalogQ,
     pricesQ,
     customersQ,
+    customerVehiclesQ,
     balancesQ,
     suppliersQ,
     categoriesQ,
@@ -254,6 +255,13 @@ export async function loadPumpSnapshot(
         .select("id, customer_number, name, phone, credit_status, credit_limit")
         .eq("organisation_id", orgId)
         .order("name")
+    ),
+    rowsOf(
+      supabase
+        .from("customer_vehicles")
+        .select("customer_id, registration")
+        .eq("organisation_id", orgId)
+        .order("registration")
     ),
     rowsOf(supabase.from("customer_balances").select("customer_id, balance").eq("organisation_id", orgId)),
     rowsOf(
@@ -478,6 +486,12 @@ export async function loadPumpSnapshot(
   const balanceByCustomer = new Map(
     (balancesQ.rows as Array<{ customer_id: string; balance: unknown }>).map((b) => [b.customer_id, num(b.balance)])
   );
+  const vehiclesByCustomer = new Map<string, string[]>();
+  for (const row of customerVehiclesQ.rows as Array<{ customer_id: string; registration: string }>) {
+    const list = vehiclesByCustomer.get(row.customer_id) ?? [];
+    list.push(row.registration);
+    vehiclesByCustomer.set(row.customer_id, list);
+  }
   const customerRows: CustomerRow[] = (customersQ.rows as Array<{
     id: string;
     customer_number: string;
@@ -493,6 +507,7 @@ export async function loadPumpSnapshot(
     credit_status: c.credit_status,
     credit_limit: String(c.credit_limit ?? "0"),
     balance: (balanceByCustomer.get(c.id) ?? 0).toFixed(2),
+    vehicles: vehiclesByCustomer.get(c.id) ?? [],
   }));
 
   const supplierRows: SupplierRow[] = (suppliersQ.rows as SupplierRow[]).map((s) => ({

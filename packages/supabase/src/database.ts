@@ -344,8 +344,24 @@ export type Database = {
           p_vehicle_registration?: string | null;
           p_credit_limit?: number;
           p_payment_terms?: string | null;
+          p_vehicle_registrations?: string[] | null;
         };
         Returns: string;
+      };
+      set_customer_vehicles: {
+        Args: {
+          p_organisation_id: string;
+          p_customer_id: string;
+          p_vehicle_registrations: string[];
+        };
+        Returns: void;
+      };
+      delete_customer: {
+        Args: {
+          p_organisation_id: string;
+          p_customer_id: string;
+        };
+        Returns: void;
       };
       set_customer_credit_status: {
         Args: {
@@ -365,6 +381,7 @@ export type Database = {
           p_unit_price?: number | null;
           p_nozzle_id?: string | null;
           p_sale_amount?: number | null;
+          p_vehicle_registration?: string | null;
         };
         Returns: string;
       };

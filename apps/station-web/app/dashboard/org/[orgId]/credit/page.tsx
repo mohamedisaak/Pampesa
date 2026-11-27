@@ -5,6 +5,7 @@ import {
   MigrationRequiredNotice,
 } from "@/components/station/migration-required-notice";
 import { CustomersPanel, type CustomerRow } from "@/components/credit/customers-panel";
+import { loadCustomerVehicleMap } from "@/lib/load-customer-vehicle-map";
 import { createClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ orgId: string }> };
@@ -39,6 +40,8 @@ export default async function CreditCustomersPage({ params }: Props) {
     (balances ?? []).map((b) => [b.customer_id, String(b.balance ?? "0")])
   );
 
+  const vehicleMap = migrationError ? new Map<string, string[]>() : await loadCustomerVehicleMap(orgId);
+
   const rows: CustomerRow[] =
     customers?.map((c) => ({
       id: c.id,
@@ -48,6 +51,7 @@ export default async function CreditCustomersPage({ params }: Props) {
       credit_status: c.credit_status,
       credit_limit: String(c.credit_limit),
       balance: balanceByCustomer.get(c.id) ?? "0.00",
+      vehicles: vehicleMap.get(c.id) ?? [],
     })) ?? [];
 
   return (

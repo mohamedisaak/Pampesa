@@ -30,6 +30,7 @@ export default function ManagerCustomersScreen() {
   const [customerNumber, setCustomerNumber] = useState("");
   const [phone, setPhone] = useState("");
   const [creditLimit, setCreditLimit] = useState("");
+  const [vehiclePlates, setVehiclePlates] = useState("");
 
   const [payCustomerId, setPayCustomerId] = useState("");
   const [payAmount, setPayAmount] = useState("");
@@ -164,6 +165,13 @@ export default function ManagerCustomersScreen() {
         <Field label="Customer code" value={customerNumber} onChangeText={setCustomerNumber} placeholder="Optional" />
         <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
         <Field label="Credit limit (KES)" value={creditLimit} onChangeText={setCreditLimit} keyboardType="decimal-pad" />
+        <Field
+          label="Number plates"
+          value={vehiclePlates}
+          onChangeText={setVehiclePlates}
+          placeholder="One per line, e.g. KDG 123A"
+          multiline
+        />
         <PrimaryButton
           className="mt-4"
           label="Save"
@@ -173,6 +181,10 @@ export default function ManagerCustomersScreen() {
             void runAction(async () => {
               if (!orgId || !name.trim()) throw new Error("Enter customer name");
               const supabase = createClient();
+              const plates = vehiclePlates
+                .split(/[\n,;]+/)
+                .map((s) => s.trim())
+                .filter(Boolean);
               const { error } = await supabase.rpc("create_customer", {
                 p_organisation_id: orgId,
                 p_name: name.trim(),
@@ -180,12 +192,14 @@ export default function ManagerCustomersScreen() {
                 p_phone: phone.trim() || undefined,
                 p_station_id: stationId,
                 p_credit_limit: creditLimit.trim() ? Number(creditLimit) : undefined,
+                p_vehicle_registrations: plates.length > 0 ? plates : undefined,
               });
               if (error) throw new Error(error.message);
               setName("");
               setCustomerNumber("");
               setPhone("");
               setCreditLimit("");
+              setVehiclePlates("");
               setAddOpen(false);
             })
           }
