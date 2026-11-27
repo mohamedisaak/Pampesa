@@ -113,7 +113,7 @@ export async function loadStationShiftBundle(
     supabase
       .from("shifts")
       .select(
-        "id, shift_number, employee_id, status, opening_m_pesa_balance, opening_cash_balance, start_time"
+        "id, shift_number, employee_id, status, opening_m_pesa_balance, opening_cash_balance, start_time, end_time"
       )
       .eq("station_id", stationId)
       .in("status", shiftStatuses)
@@ -205,15 +205,64 @@ export async function loadStationShiftBundle(
     supabase
       .from("customer_ledger_entries")
       .select(
-        "shift_id, amount, customer_id, customer_payment_id, customers ( name, customer_number ), customer_payments ( id, payment_method, note )"
+        "shift_id, amount, customer_id, customer_payment_id, customers ( name, customer_number ), customer_payments ( id, payment_method, note, recorded_by, created_at )"
       )
       .eq("organisation_id", orgId)
-      .eq("entry_type", "payment")
-      .not("shift_id", "is", null),
+      .eq("entry_type", "payment"),
+    supabase.from("employees").select("id, user_id").eq("organisation_id", orgId),
   ]);
   const migrationError = getSchemaMigrationError(reconciliationQueries);
-  const [{ data: reconciliations }, { data: tillMovements }, { data: creditSales }, { data: paymentLedger }] =
-    reconciliationQueries;
+  const [
+    { data: reconciliations },
+    { data: tillMovements },
+    { data: creditSales },
+    { data: paymentLedger },
+    { data: orgEmployees },
+  ] = reconciliationQueries;
+
+  const employeeIdByUserId = new Map<string, string>();
+  for (const emp of orgEmployees ?? []) {
+    if (emp.user_id) employeeIdByUserId.set(emp.user_id as string, emp.id as string);
+  }
+
+  const shiftAttribution = (shifts ?? []).map((s) => ({
+    id: s.id as string,
+    employee_id: s.employee_id as string,
+    start_ms: new Date(s.start_time as string).getTime(),
+    end_ms: s.end_time != null ? new Date(s.end_time as string).getTime() : Number.POSITIVE_INFINITY,
+  }));
+
+  const resolvePaymentShiftId = (row: {
+    shift_id?: string | null;
+    customer_payments?: unknown;
+  }): string | null => {
+    const explicit = row.shift_id as string | null | undefined;
+    if (explicit && shiftIds.has(explicit)) return explicit;
+
+    const rawPay = row.customer_payments;
+    const pay = Array.isArray(rawPay) ? rawPay[0] : rawPay;
+    const payRecord =
+      pay && typeof pay === "object"
+        ? (pay as { recorded_by?: string | null; created_at?: string })
+        : null;
+    const recordedBy = payRecord?.recorded_by;
+    const createdAt = payRecord?.created_at;
+    if (!recordedBy || !createdAt) return null;
+
+    const employeeId = employeeIdByUserId.get(recordedBy);
+    if (!employeeId) return null;
+
+    const createdMs = new Date(createdAt).getTime();
+    let best: { id: string; start_ms: number } | null = null;
+    for (const shift of shiftAttribution) {
+      if (shift.employee_id !== employeeId) continue;
+      if (createdMs < shift.start_ms || createdMs > shift.end_ms) continue;
+      if (!best || shift.start_ms > best.start_ms) {
+        best = { id: shift.id, start_ms: shift.start_ms };
+      }
+    }
+    return best?.id ?? null;
+  };
 
   type StationEmployee = { id: string; full_name: string; employee_number: string };
   const stationEmployees: StationEmployee[] =
@@ -268,7 +317,10 @@ export async function loadStationShiftBundle(
         vehicle_registration: saleRecord?.vehicle_registration ?? null,
       };
     }),
-    customerPayments: filterByShift(paymentLedger ?? []).flatMap((row) => {
+    customerPayments: (paymentLedger ?? []).flatMap((row) => {
+      const resolvedShiftId = resolvePaymentShiftId(row);
+      if (!resolvedShiftId || !shiftIds.has(resolvedShiftId)) return [];
+
       const rawPay = row.customer_payments;
       const pay = Array.isArray(rawPay) ? rawPay[0] : rawPay;
       const payRecord =
@@ -276,7 +328,7 @@ export async function loadStationShiftBundle(
           ? (pay as { id?: string; payment_method?: string; note?: string | null })
           : null;
       const paymentId = (payRecord?.id as string | undefined) ?? (row.customer_payment_id as string | null);
-      if (!paymentId || !row.shift_id) return [];
+      if (!paymentId) return [];
       const rawCust = row.customers;
       const cust = Array.isArray(rawCust) ? rawCust[0] : rawCust;
       const custRecord =
@@ -285,7 +337,7 @@ export async function loadStationShiftBundle(
       return [
         {
           id: paymentId,
-          shift_id: row.shift_id as string,
+          shift_id: resolvedShiftId,
           amount: String(row.amount),
           customer_id: (row.customer_id as string | null) ?? null,
           customer_label: label,

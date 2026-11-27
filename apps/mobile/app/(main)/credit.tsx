@@ -482,9 +482,10 @@ export default function CreditScreen() {
         <Field label="Amount (KES)" keyboardType="decimal-pad" value={paymentAmount} onChangeText={setPaymentAmount} />
         <SecondaryButton
           label="Record payment"
-          disabled={busy || !paymentCustomerId}
+          disabled={busy || !paymentCustomerId || !shift?.id}
           onPress={() =>
             void run(async () => {
+              if (!shift?.id) throw new Error("Open a shift before recording a payment.");
               const amount = moneySchema.safeParse(paymentAmount.trim());
               if (!amount.success) throw new Error("Enter payment amount");
               const supabase = createClient();
@@ -493,7 +494,7 @@ export default function CreditScreen() {
                 p_customer_id: paymentCustomerId,
                 p_amount: Number(amount.data),
                 p_payment_method: paymentMethod,
-                p_shift_id: shift?.id ?? undefined,
+                p_shift_id: shift.id,
               });
               if (rpcError) throw new Error(rpcError.message);
               setPaymentAmount("");
