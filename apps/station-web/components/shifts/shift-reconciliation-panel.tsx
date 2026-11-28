@@ -276,6 +276,7 @@ export function ShiftReconciliationPanel({
   const [confirmingDeleteCreditId, setConfirmingDeleteCreditId] = useState<string | null>(null);
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
   const [confirmingDeletePaymentId, setConfirmingDeletePaymentId] = useState<string | null>(null);
+  const [confirmingCancelShift, setConfirmingCancelShift] = useState(false);
   const [otherAmount, setOtherAmount] = useState("");
   const [otherMethod, setOtherMethod] = useState("");
 
@@ -879,6 +880,52 @@ export function ShiftReconciliationPanel({
           >
             Approve
           </Button>
+        )}
+        {allowShiftReview && (status === "open" || status === "reopened" || status === "submitted") && (
+          <>
+            {confirmingCancelShift ? (
+              <>
+                <span className="self-center text-xs text-muted-foreground">Cancel this shift?</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-red-200 text-red-700 hover:bg-red-50"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      const supabase = createClient();
+                      const { error } = await supabase.rpc("cancel_shift", {
+                        p_organisation_id: orgId,
+                        p_shift_id: shiftId,
+                      });
+                      if (error) onError(error.message);
+                      else setConfirmingCancelShift(false);
+                    })
+                  }
+                >
+                  Yes, cancel shift
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setConfirmingCancelShift(false)}
+                >
+                  Keep shift
+                </Button>
+              </>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="text-red-700 hover:bg-red-50"
+                disabled={busy}
+                onClick={() => setConfirmingCancelShift(true)}
+              >
+                Cancel shift
+              </Button>
+            )}
+          </>
         )}
         {allowShiftReview && status === "approved" && (
           <Button

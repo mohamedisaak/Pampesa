@@ -333,6 +333,14 @@ export type Database = {
         Args: { p_organisation_id: string; p_shift_id: string };
         Returns: void;
       };
+      cancel_shift: {
+        Args: {
+          p_organisation_id: string;
+          p_shift_id: string;
+          p_reason?: string | null;
+        };
+        Returns: void;
+      };
       create_customer: {
         Args: {
           p_organisation_id: string;
