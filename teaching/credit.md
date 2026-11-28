@@ -20,6 +20,6 @@ Credit is a **payment type** for fuel already dispensed on the nozzle. It is **n
 
 - **M-Pesa till** → Old debt paid by M-Pesa (not new sales).
 - **Cash** → Old debt paid by Cash (raises expected cash).
-- **Customer payment** on the credit page → reduces the customer **balance** in the ledger.
+- **Customer payment** on the credit page → reduces the customer **balance** in the ledger. **Cash** or **M-Pesa** on an open shift also posts a till movement on that shift (like old-debt collection) so reconciliation expected cash / M-Pesa stays correct.
 
 See the customer **Statement** for credit sales (+), payments (−), and running balance.

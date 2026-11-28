@@ -714,7 +714,8 @@ export function ShiftReconciliationPanel({
           <p className="text-xs font-medium text-foreground">Customer payments this shift</p>
           {canCorrectCredit ? (
             <p className="text-xs text-muted-foreground">
-              Payments recorded on the attendant credit screen reduce the customer balance (not shift cash totals).
+              Cash or M-Pesa payments reduce the customer balance and adjust expected cash / M-Pesa on this shift
+              (repayment for credit already on the ledger, not new pump sales).
             </p>
           ) : null}
           {customerPayments.length === 0 ? (

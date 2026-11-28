@@ -460,7 +460,10 @@ export default function CreditScreen() {
       </FormModal>
 
       <Card>
-        <SectionTitle title="Customer payment" subtitle="Reduces what the customer owes (not shift credit litres)." />
+        <SectionTitle
+          title="Customer payment"
+          subtitle="Settles prior credit on the customer account. Cash or M-Pesa adjusts this shift’s till reconciliation."
+        />
         <SearchablePicker
           label="Customer"
           placeholder="Search or select customer"
